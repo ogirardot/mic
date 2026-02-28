@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MIC Format — Multi-Image Container Specification</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap');
+
+  :root {
+    --bg: #0a0c0f;
+    --surface: #111418;
+    --border: #1e2530;
+    --accent: #00e5ff;
+    --accent2: #ff6b35;
+    --text: #c8d3e0;
+    --text-dim: #5a6a7a;
+    --heading: #eef2f7;
+    --green: #39d98a;
+    --yellow: #ffd166;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.7;
+    padding: 48px 24px 80px;
+  }
+
+  .page { max-width: 900px; margin: 0 auto; }
+
+  /* Header */
+  .header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 32px;
+    margin-bottom: 48px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+  .header-left .version {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .header-left h1 {
+    font-size: 38px;
+    font-weight: 600;
+    color: var(--heading);
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  .header-left h1 span { color: var(--accent); }
+  .header-left .subtitle {
+    margin-top: 10px;
+    color: var(--text-dim);
+    font-size: 13px;
+  }
+  .header-right {
+    text-align: right;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    line-height: 2;
+  }
+
+  /* Sections */
+  section { margin-bottom: 52px; }
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    color: var(--accent);
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+  h2 {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--heading);
+    margin-bottom: 16px;
+    margin-top: -4px;
+  }
+  p { color: var(--text); margin-bottom: 12px; }
+  
+  /* Layout diagram */
+  .layout-diagram {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 24px;
+    overflow-x: auto;
+    margin: 20px 0;
+  }
+  .diagram-row {
+    display: flex;
+    align-items: stretch;
+    margin-bottom: 2px;
+  }
+  .diagram-row:last-child { margin-bottom: 0; }
+  .block {
+    border: 1px solid;
+    padding: 10px 16px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .block-header { border-color: var(--accent); background: rgba(0,229,255,0.06); flex: 0 0 200px; }
+  .block-index { border-color: #a855f7; background: rgba(168,85,247,0.06); flex: 1; }
+  .block-thumb { border-color: var(--yellow); background: rgba(255,209,102,0.06); flex: 0 0 160px; }
+  .block-data { border-color: var(--green); background: rgba(57,217,138,0.06); flex: 1; }
+  .block-eof { border-color: var(--text-dim); background: rgba(90,106,122,0.06); flex: 0 0 160px; }
+  .block-name {
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 3px;
+  }
+  .block-header .block-name { color: var(--accent); }
+  .block-index .block-name { color: #a855f7; }
+  .block-thumb .block-name { color: var(--yellow); }
+  .block-data .block-name { color: var(--green); }
+  .block-eof .block-name { color: var(--text-dim); }
+  .block-detail { font-size: 10px; color: var(--text-dim); }
+
+  .diagram-arrow {
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    padding: 0 8px;
+    font-size: 16px;
+  }
+
+  /* Field tables */
+  .field-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 12px;
+    margin: 16px 0;
+  }
+  .field-table thead tr {
+    border-bottom: 1px solid var(--border);
+  }
+  .field-table th {
+    text-align: left;
+    padding: 8px 12px;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+    font-weight: 600;
+  }
+  .field-table td {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .field-table tr:last-child td { border-bottom: none; }
+  .field-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .field-name { color: var(--accent); }
+  .field-type { color: var(--yellow); }
+  .field-offset { color: var(--text-dim); }
+  .field-size { color: #a855f7; }
+  .field-desc { color: var(--text); font-family: var(--sans); font-size: 12.5px; }
+
+  /* Byte map */
+  .bytemap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    margin: 16px 0;
+  }
+  .byte {
+    width: 42px;
+    height: 38px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: 3px;
+    border: 1px solid;
+    cursor: default;
+    transition: transform 0.1s;
+  }
+  .byte:hover { transform: scale(1.12); z-index: 10; }
+  .byte .boffset { font-size: 8px; opacity: 0.6; }
+  .byte .bname { font-size: 9px; font-weight: 600; }
+  .byte-magic { border-color: var(--accent); background: rgba(0,229,255,0.08); color: var(--accent); }
+  .byte-version { border-color: var(--yellow); background: rgba(255,209,102,0.08); color: var(--yellow); }
+  .byte-count { border-color: #a855f7; background: rgba(168,85,247,0.08); color: #a855f7; }
+  .byte-flags { border-color: var(--accent2); background: rgba(255,107,53,0.08); color: var(--accent2); }
+  .byte-crc { border-color: var(--green); background: rgba(57,217,138,0.08); color: var(--green); }
+  .byte-reserved { border-color: var(--border); background: rgba(30,37,48,0.5); color: var(--text-dim); }
+  .byte-ts { border-color: #38bdf8; background: rgba(56,189,248,0.08); color: #38bdf8; }
+
+  /* Code blocks */
+  .code-block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 20px 24px;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.8;
+    overflow-x: auto;
+    margin: 16px 0;
+    position: relative;
+  }
+  .code-block .lang-tag {
+    position: absolute;
+    top: 10px;
+    right: 14px;
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+  .kw { color: #a855f7; }
+  .ty { color: var(--yellow); }
+  .cm { color: var(--text-dim); font-style: italic; }
+  .st { color: var(--green); }
+  .nm { color: var(--accent); }
+
+  /* Inline code */
+  code {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: rgba(0,229,255,0.07);
+    border: 1px solid rgba(0,229,255,0.15);
+    border-radius: 3px;
+    padding: 1px 6px;
+    color: var(--accent);
+  }
+
+  /* Info boxes */
+  .info-box {
+    border-left: 3px solid;
+    padding: 12px 16px;
+    border-radius: 0 4px 4px 0;
+    margin: 16px 0;
+    font-size: 13px;
+  }
+  .info-box.note { border-color: var(--accent); background: rgba(0,229,255,0.04); }
+  .info-box.warn { border-color: var(--yellow); background: rgba(255,209,102,0.04); }
+  .info-box.tip  { border-color: var(--green);  background: rgba(57,217,138,0.04);  }
+  .info-box strong { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; display: block; margin-bottom: 4px; }
+  .info-box.note strong { color: var(--accent); }
+  .info-box.warn strong { color: var(--yellow); }
+  .info-box.tip strong  { color: var(--green); }
+
+  /* Flags grid */
+  .flags-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 10px;
+    margin: 16px 0;
+  }
+  .flag-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 12px 14px;
+  }
+  .flag-card .flag-bits {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent2);
+    margin-bottom: 4px;
+  }
+  .flag-card .flag-name {
+    font-weight: 600;
+    color: var(--heading);
+    font-size: 13px;
+    margin-bottom: 3px;
+  }
+  .flag-card .flag-desc { font-size: 12px; color: var(--text-dim); }
+
+  /* TOC */
+  .toc {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 20px 24px;
+    margin-bottom: 40px;
+  }
+  .toc-title { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.15em; color: var(--text-dim); margin-bottom: 12px; }
+  .toc ol { padding-left: 20px; }
+  .toc li { margin-bottom: 4px; }
+  .toc a { color: var(--text); text-decoration: none; font-size: 13px; }
+  .toc a:hover { color: var(--accent); }
+  .toc .toc-section { color: var(--accent); font-size: 11px; font-family: var(--mono); }
+
+  /* Compression table */
+  .pill {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 100px;
+    border: 1px solid;
+  }
+  .pill-green { border-color: var(--green); color: var(--green); }
+  .pill-yellow { border-color: var(--yellow); color: var(--yellow); }
+  .pill-dim { border-color: var(--text-dim); color: var(--text-dim); }
+
+  /* Responsive */
+  @media (max-width: 640px) {
+    .header { flex-direction: column; align-items: flex-start; gap: 16px; }
+    .header-right { text-align: left; }
+  }
+
+  hr.section-divider { border: none; border-top: 1px solid var(--border); margin: 48px 0; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-left">
+      <div class="version">Specification v1.0</div>
+      <h1><span>MIC</span> Format</h1>
+      <div class="subtitle">Multi-Image Container — Binary File Format Specification</div>
+    </div>
+    <div class="header-right">
+      <div>Extension: <code style="font-size:11px">.mic</code></div>
+      <div>Magic: <code style="font-size:11px">4D 49 43 21</code></div>
+      <div>Endianness: Little-endian</div>
+      <div>Max images: 65,535</div>
+    </div>
+  </header>
+
+  <!-- TOC -->
+  <div class="toc">
+    <div class="toc-title">Table of Contents</div>
+    <ol>
+      <li><a href="#overview">Overview &amp; Design Goals</a></li>
+      <li><a href="#structure">File Structure Layout</a></li>
+      <li><a href="#file-header">File Header — <span class="toc-section">§ offset 0x00</span></a></li>
+      <li><a href="#index-table">Index Table — <span class="toc-section">§ offset 0x20</span></a></li>
+      <li><a href="#thumb-block">Thumbnail Block</a></li>
+      <li><a href="#data-block">Image Data Blocks</a></li>
+      <li><a href="#flags">Flag Definitions</a></li>
+      <li><a href="#compression">Compression &amp; Codec IDs</a></li>
+      <li><a href="#colorspace">Color Space &amp; Channel Layout</a></li>
+      <li><a href="#eof">End-of-File Marker</a></li>
+      <li><a href="#pseudocode">Reader / Writer Pseudocode</a></li>
+      <li><a href="#versioning">Versioning &amp; Extensibility</a></li>
+    </ol>
+  </div>
+
+  <!-- 1. Overview -->
+  <section id="overview">
+    <div class="section-label">01 — Overview</div>
+    <h2>Design Goals</h2>
+    <p>MIC is a compact, seekable binary container for bundling multiple images of heterogeneous formats into a single file. It is designed for asset pipelines, game engines, medical imaging, and any system that needs fast random access to individual frames or image layers without decompressing the entire container.</p>
+    <div class="flags-grid">
+      <div class="flag-card">
+        <div class="flag-name">🔀 Mixed Formats</div>
+        <div class="flag-desc">Each embedded image can be a different format: PNG, JPEG, WebP, raw pixels, etc.</div>
+      </div>
+      <div class="flag-card">
+        <div class="flag-name">⚡ Random Access</div>
+        <div class="flag-desc">Index table at fixed offset enables O(1) seek to any image without scanning.</div>
+      </div>
+      <div class="flag-card">
+        <div class="flag-name">🖼️ Thumbnails</div>
+        <div class="flag-desc">Optional embedded thumbnail strip for fast preview without full decode.</div>
+      </div>
+      <div class="flag-card">
+        <div class="flag-name">🔒 Integrity</div>
+        <div class="flag-desc">CRC-32 per image block plus global header checksum.</div>
+      </div>
+      <div class="flag-card">
+        <div class="flag-name">📏 Alignment</div>
+        <div class="flag-desc">Data blocks aligned to 16-byte boundaries for SIMD-friendly reads.</div>
+      </div>
+      <div class="flag-card">
+        <div class="flag-name">🔁 Extensible</div>
+        <div class="flag-desc">Version field + reserved bytes + skip-able extension chunks.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Structure -->
+  <section id="structure">
+    <div class="section-label">02 — Structure</div>
+    <h2>File Structure Layout</h2>
+    <p>A MIC file is laid out sequentially in memory. The index table appears immediately after the fixed-size header, enabling parsers to validate and map the entire file with two reads.</p>
+
+    <div class="layout-diagram">
+      <div style="color: var(--text-dim); font-size: 11px; margin-bottom: 16px;">BYTE OFFSET →</div>
+      <div class="diagram-row">
+        <div class="block block-header">
+          <div class="block-name">File Header</div>
+          <div class="block-detail">32 bytes · offset 0x00</div>
+        </div>
+        <div class="diagram-arrow">→</div>
+        <div class="block block-index">
+          <div class="block-name">Index Table</div>
+          <div class="block-detail">N × 64 bytes · offset 0x20</div>
+        </div>
+        <div class="diagram-arrow">→</div>
+        <div class="block block-thumb">
+          <div class="block-name">Thumb Block</div>
+          <div class="block-detail">optional · variable</div>
+        </div>
+        <div class="diagram-arrow">→</div>
+        <div class="block block-data">
+          <div class="block-name">Image Data[0..N-1]</div>
+          <div class="block-detail">variable · 16-byte aligned</div>
+        </div>
+        <div class="diagram-arrow">→</div>
+        <div class="block block-eof">
+          <div class="block-name">EOF Marker</div>
+          <div class="block-detail">8 bytes</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-box note">
+      <strong>Note</strong>
+      The index table immediately follows the 32-byte header at <code>0x20</code>, so a parser can validate the magic, read image count, then load the entire index in one additional <code>read(N × 64)</code> call before seeking to any image.
+    </div>
+  </section>
+
+  <!-- 3. File Header -->
+  <section id="file-header">
+    <div class="section-label">03 — File Header</div>
+    <h2>File Header — 32 bytes at offset <code>0x00</code></h2>
+    <p>The file header is always exactly 32 bytes. All multi-byte integers are little-endian.</p>
+
+    <!-- Byte map -->
+    <div class="bytemap">
+      <div class="byte byte-magic"><span class="boffset">0x00</span><span class="bname">MAG0</span></div>
+      <div class="byte byte-magic"><span class="boffset">0x01</span><span class="bname">MAG1</span></div>
+      <div class="byte byte-magic"><span class="boffset">0x02</span><span class="bname">MAG2</span></div>
+      <div class="byte byte-magic"><span class="boffset">0x03</span><span class="bname">MAG3</span></div>
+      <div class="byte byte-version"><span class="boffset">0x04</span><span class="bname">VER</span></div>
+      <div class="byte byte-version"><span class="boffset">0x05</span><span class="bname">VER</span></div>
+      <div class="byte byte-flags"><span class="boffset">0x06</span><span class="bname">FLG0</span></div>
+      <div class="byte byte-flags"><span class="boffset">0x07</span><span class="bname">FLG1</span></div>
+      <div class="byte byte-count"><span class="boffset">0x08</span><span class="bname">CNT</span></div>
+      <div class="byte byte-count"><span class="boffset">0x09</span><span class="bname">CNT</span></div>
+      <div class="byte byte-ts"><span class="boffset">0x0A</span><span class="bname">TS</span></div>
+      <div class="byte byte-ts"><span class="boffset">0x0B</span><span class="bname">TS</span></div>
+      <div class="byte byte-ts"><span class="boffset">0x0C</span><span class="bname">TS</span></div>
+      <div class="byte byte-ts"><span class="boffset">0x0D</span><span class="bname">TS</span></div>
+      <div class="byte byte-ts"><span class="boffset">0x0E</span><span class="bname">TS</span></div>
+      <div class="byte byte-ts"><span class="boffset">0x0F</span><span class="bname">TS</span></div>
+      <div class="byte byte-ts"><span class="boffset">0x10</span><span class="bname">TS</span></div>
+      <div class="byte byte-ts"><span class="boffset">0x11</span><span class="bname">TS</span></div>
+      <div class="byte byte-crc"><span class="boffset">0x12</span><span class="bname">CRC</span></div>
+      <div class="byte byte-crc"><span class="boffset">0x13</span><span class="bname">CRC</span></div>
+      <div class="byte byte-crc"><span class="boffset">0x14</span><span class="bname">CRC</span></div>
+      <div class="byte byte-crc"><span class="boffset">0x15</span><span class="bname">CRC</span></div>
+      <div class="byte byte-reserved"><span class="boffset">0x16</span><span class="bname">RSV</span></div>
+      <div class="byte byte-reserved"><span class="boffset">0x17</span><span class="bname">RSV</span></div>
+      <div class="byte byte-reserved"><span class="boffset">0x18</span><span class="bname">RSV</span></div>
+      <div class="byte byte-reserved"><span class="boffset">0x19</span><span class="bname">RSV</span></div>
+      <div class="byte byte-reserved"><span class="boffset">0x1A</span><span class="bname">RSV</span></div>
+      <div class="byte byte-reserved"><span class="boffset">0x1B</span><span class="bname">RSV</span></div>
+      <div class="byte byte-reserved"><span class="boffset">0x1C</span><span class="bname">RSV</span></div>
+      <div class="byte byte-reserved"><span class="boffset">0x1D</span><span class="bname">RSV</span></div>
+      <div class="byte byte-reserved"><span class="boffset">0x1E</span><span class="bname">RSV</span></div>
+      <div class="byte byte-reserved"><span class="boffset">0x1F</span><span class="bname">RSV</span></div>
+    </div>
+
+    <table class="field-table">
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>Offset</th>
+          <th>Size</th>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="field-name">magic</td>
+          <td class="field-offset">0x00</td>
+          <td class="field-size">4 B</td>
+          <td class="field-type">u8[4]</td>
+          <td class="field-desc">Magic bytes: <code>4D 49 43 21</code> (ASCII <code>MIC!</code>). Must match exactly.</td>
+        </tr>
+        <tr>
+          <td class="field-name">version</td>
+          <td class="field-offset">0x04</td>
+          <td class="field-size">2 B</td>
+          <td class="field-type">u8, u8</td>
+          <td class="field-desc">Major (byte 4) · Minor (byte 5). This spec is <code>01 00</code>.</td>
+        </tr>
+        <tr>
+          <td class="field-name">flags</td>
+          <td class="field-offset">0x06</td>
+          <td class="field-size">2 B</td>
+          <td class="field-type">u16 LE</td>
+          <td class="field-desc">Global container flags. See §07 Flags. Bit 0 = has thumbnail block.</td>
+        </tr>
+        <tr>
+          <td class="field-name">image_count</td>
+          <td class="field-offset">0x08</td>
+          <td class="field-size">2 B</td>
+          <td class="field-type">u16 LE</td>
+          <td class="field-desc">Number of embedded images (0–65535). Determines index table size.</td>
+        </tr>
+        <tr>
+          <td class="field-name">created_at</td>
+          <td class="field-offset">0x0A</td>
+          <td class="field-size">8 B</td>
+          <td class="field-type">u64 LE</td>
+          <td class="field-desc">Unix timestamp (microseconds since epoch) when file was created.</td>
+        </tr>
+        <tr>
+          <td class="field-name">header_crc32</td>
+          <td class="field-offset">0x12</td>
+          <td class="field-size">4 B</td>
+          <td class="field-type">u32 LE</td>
+          <td class="field-desc">CRC-32 of bytes 0x00–0x11 (with this field zeroed during computation).</td>
+        </tr>
+        <tr>
+          <td class="field-name">reserved</td>
+          <td class="field-offset">0x16</td>
+          <td class="field-size">10 B</td>
+          <td class="field-type">u8[10]</td>
+          <td class="field-desc">Must be zero. Reserved for future use (extension chunk offsets, etc).</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 4. Index Table -->
+  <section id="index-table">
+    <div class="section-label">04 — Index Table</div>
+    <h2>Index Table — <code>N × 64</code> bytes at offset <code>0x20</code></h2>
+    <p>Each index entry is exactly 64 bytes. The table allows a reader to locate, verify, and describe any image in the container without reading any image data. Entries are ordered by insertion order (index 0 = first image added).</p>
+
+    <table class="field-table">
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>Offset in Entry</th>
+          <th>Size</th>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="field-name">data_offset</td>
+          <td class="field-offset">+0x00</td>
+          <td class="field-size">8 B</td>
+          <td class="field-type">u64 LE</td>
+          <td class="field-desc">Absolute byte offset from file start to the start of this image's data block.</td>
+        </tr>
+        <tr>
+          <td class="field-name">data_size</td>
+          <td class="field-offset">+0x08</td>
+          <td class="field-size">8 B</td>
+          <td class="field-type">u64 LE</td>
+          <td class="field-desc">Byte length of the image data block (excluding padding).</td>
+        </tr>
+        <tr>
+          <td class="field-name">width</td>
+          <td class="field-offset">+0x10</td>
+          <td class="field-size">4 B</td>
+          <td class="field-type">u32 LE</td>
+          <td class="field-desc">Image width in pixels. 0 if unknown/not applicable.</td>
+        </tr>
+        <tr>
+          <td class="field-name">height</td>
+          <td class="field-offset">+0x14</td>
+          <td class="field-size">4 B</td>
+          <td class="field-type">u32 LE</td>
+          <td class="field-desc">Image height in pixels. 0 if unknown/not applicable.</td>
+        </tr>
+        <tr>
+          <td class="field-name">codec_id</td>
+          <td class="field-offset">+0x18</td>
+          <td class="field-size">2 B</td>
+          <td class="field-type">u16 LE</td>
+          <td class="field-desc">Format identifier. See §08 Codec IDs. e.g. <code>0x0001</code> = PNG.</td>
+        </tr>
+        <tr>
+          <td class="field-name">color_space</td>
+          <td class="field-offset">+0x1A</td>
+          <td class="field-size">1 B</td>
+          <td class="field-type">u8</td>
+          <td class="field-desc">Color space identifier. See §09. e.g. <code>0x01</code> = sRGB.</td>
+        </tr>
+        <tr>
+          <td class="field-name">bit_depth</td>
+          <td class="field-offset">+0x1B</td>
+          <td class="field-size">1 B</td>
+          <td class="field-type">u8</td>
+          <td class="field-desc">Bits per channel (e.g. 8, 10, 12, 16, 32).</td>
+        </tr>
+        <tr>
+          <td class="field-name">channel_count</td>
+          <td class="field-offset">+0x1C</td>
+          <td class="field-size">1 B</td>
+          <td class="field-type">u8</td>
+          <td class="field-desc">Number of channels (1 = grayscale, 3 = RGB, 4 = RGBA).</td>
+        </tr>
+        <tr>
+          <td class="field-name">entry_flags</td>
+          <td class="field-offset">+0x1D</td>
+          <td class="field-size">1 B</td>
+          <td class="field-type">u8</td>
+          <td class="field-desc">Per-image flags. Bit 0 = has alpha, Bit 1 = has thumbnail, Bit 2 = encrypted.</td>
+        </tr>
+        <tr>
+          <td class="field-name">thumb_index</td>
+          <td class="field-offset">+0x1E</td>
+          <td class="field-size">2 B</td>
+          <td class="field-type">u16 LE</td>
+          <td class="field-desc">Index into thumbnail block for this image's thumb. <code>0xFFFF</code> = no thumbnail.</td>
+        </tr>
+        <tr>
+          <td class="field-name">data_crc32</td>
+          <td class="field-offset">+0x20</td>
+          <td class="field-size">4 B</td>
+          <td class="field-type">u32 LE</td>
+          <td class="field-desc">CRC-32 of the raw image data bytes at <code>data_offset</code>.</td>
+        </tr>
+        <tr>
+          <td class="field-name">label</td>
+          <td class="field-offset">+0x24</td>
+          <td class="field-size">24 B</td>
+          <td class="field-type">u8[24]</td>
+          <td class="field-desc">Null-terminated UTF-8 label / filename (max 23 chars + null). Remaining bytes zero.</td>
+        </tr>
+        <tr>
+          <td class="field-name">reserved</td>
+          <td class="field-offset">+0x3C</td>
+          <td class="field-size">4 B</td>
+          <td class="field-type">u8[4]</td>
+          <td class="field-desc">Must be zero. Reserved for per-entry extension use.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="info-box tip">
+      <strong>Tip — Fast Metadata Scan</strong>
+      To enumerate all images and their metadata, read <code>0x20</code> through <code>0x20 + (image_count × 64)</code>. No image data needs to be read.
+    </div>
+  </section>
+
+  <!-- 5. Thumbnail Block -->
+  <section id="thumb-block">
+    <div class="section-label">05 — Thumbnail Block</div>
+    <h2>Thumbnail Block — optional, follows index table</h2>
+    <p>Present only when global flag bit 0 is set. Contains a compact sub-header followed by raw thumbnail data for each image that opted into thumbnails.</p>
+
+    <table class="field-table">
+      <thead>
+        <tr><th>Field</th><th>Offset</th><th>Size</th><th>Type</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="field-name">thumb_magic</td><td class="field-offset">+0x00</td><td class="field-size">4 B</td><td class="field-type">u8[4]</td><td class="field-desc">Sub-block magic: <code>54 48 4D 42</code> (<code>THMB</code>).</td></tr>
+        <tr><td class="field-name">thumb_count</td><td class="field-offset">+0x04</td><td class="field-size">2 B</td><td class="field-type">u16 LE</td><td class="field-desc">Number of thumbnail entries that follow.</td></tr>
+        <tr><td class="field-name">thumb_width</td><td class="field-offset">+0x06</td><td class="field-size">2 B</td><td class="field-type">u16 LE</td><td class="field-desc">Uniform thumbnail width in pixels (e.g. 128).</td></tr>
+        <tr><td class="field-name">thumb_height</td><td class="field-offset">+0x08</td><td class="field-size">2 B</td><td class="field-type">u16 LE</td><td class="field-desc">Uniform thumbnail height in pixels (e.g. 128).</td></tr>
+        <tr><td class="field-name">thumb_codec</td><td class="field-offset">+0x0A</td><td class="field-size">2 B</td><td class="field-type">u16 LE</td><td class="field-desc">Codec for all thumbnails (typically <code>0x0003</code> = JPEG for space efficiency).</td></tr>
+        <tr><td class="field-name">reserved</td><td class="field-offset">+0x0C</td><td class="field-size">4 B</td><td class="field-type">u8[4]</td><td class="field-desc">Zero-padded.</td></tr>
+        <tr><td class="field-name">thumb_entries[]</td><td class="field-offset">+0x10</td><td class="field-size">variable</td><td class="field-type">see below</td><td class="field-desc">Array of thumb_count variable-length entries.</td></tr>
+      </tbody>
+    </table>
+
+    <p style="margin-top: 16px;">Each <strong>thumbnail entry</strong> is:</p>
+    <table class="field-table">
+      <thead>
+        <tr><th>Field</th><th>Size</th><th>Type</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="field-name">thumb_data_size</td><td class="field-size">4 B</td><td class="field-type">u32 LE</td><td class="field-desc">Byte length of thumbnail data that follows.</td></tr>
+        <tr><td class="field-name">thumb_data</td><td class="field-size">N B</td><td class="field-type">u8[N]</td><td class="field-desc">Raw thumbnail bytes (JPEG, PNG, etc. per thumb_codec).</td></tr>
+        <tr><td class="field-name">padding</td><td class="field-size">0–15 B</td><td class="field-type">u8[]</td><td class="field-desc">Zero-padding to next 16-byte boundary.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 6. Image Data Block -->
+  <section id="data-block">
+    <div class="section-label">06 — Image Data Blocks</div>
+    <h2>Image Data Blocks — 16-byte aligned</h2>
+    <p>Each image data block stores the raw bytes of the encoded image. Blocks appear consecutively in index order, each starting at a 16-byte aligned offset to permit direct SIMD loads.</p>
+
+    <table class="field-table">
+      <thead>
+        <tr><th>Field</th><th>Size</th><th>Type</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="field-name">block_magic</td><td class="field-size">4 B</td><td class="field-type">u8[4]</td><td class="field-desc">Per-block magic: <code>49 4D 47 21</code> (<code>IMG!</code>). Allows forward scanning.</td></tr>
+        <tr><td class="field-name">image_index</td><td class="field-size">2 B</td><td class="field-type">u16 LE</td><td class="field-desc">Index of this image in the index table. For validation during forward scan.</td></tr>
+        <tr><td class="field-name">block_reserved</td><td class="field-size">2 B</td><td class="field-type">u8[2]</td><td class="field-desc">Zero-padded.</td></tr>
+        <tr><td class="field-name">image_data</td><td class="field-size">data_size B</td><td class="field-type">u8[N]</td><td class="field-desc">Raw image bytes as stored by the codec (PNG IHDR…IEND, JPEG SOI…EOI, etc.).</td></tr>
+        <tr><td class="field-name">padding</td><td class="field-size">0–15 B</td><td class="field-type">u8[]</td><td class="field-desc">Null bytes to align next block to 16-byte boundary. <code>padding = (16 - ((8 + data_size) % 16)) % 16</code></td></tr>
+      </tbody>
+    </table>
+
+    <div class="info-box warn">
+      <strong>Important</strong>
+      The <code>data_offset</code> in the index entry points to the start of the 8-byte block header (<code>IMG!</code> magic), not to the image payload itself. Readers must skip 8 bytes to reach raw image data.
+    </div>
+  </section>
+
+  <!-- 7. Flags -->
+  <section id="flags">
+    <div class="section-label">07 — Flags</div>
+    <h2>Global Container Flags — <code>flags</code> field at <code>0x06</code></h2>
+    <div class="flags-grid">
+      <div class="flag-card">
+        <div class="flag-bits">Bit 0 — 0x0001</div>
+        <div class="flag-name">HAS_THUMBNAILS</div>
+        <div class="flag-desc">Thumbnail block present after index table.</div>
+      </div>
+      <div class="flag-card">
+        <div class="flag-bits">Bit 1 — 0x0002</div>
+        <div class="flag-name">SORTED_BY_SIZE</div>
+        <div class="flag-desc">Images are sorted by file size ascending for streaming use cases.</div>
+      </div>
+      <div class="flag-card">
+        <div class="flag-bits">Bit 2 — 0x0004</div>
+        <div class="flag-name">ALL_SAME_FORMAT</div>
+        <div class="flag-desc">All images share the same codec_id. Optimization hint.</div>
+      </div>
+      <div class="flag-card">
+        <div class="flag-bits">Bit 3 — 0x0008</div>
+        <div class="flag-name">CONTAINS_ANIMATION</div>
+        <div class="flag-desc">Images form an animation sequence; use codec_id 0x0010+ for frame metadata.</div>
+      </div>
+      <div class="flag-card">
+        <div class="flag-bits">Bit 4 — 0x0010</div>
+        <div class="flag-name">READONLY</div>
+        <div class="flag-desc">Writer signals file should not be modified. Advisory only.</div>
+      </div>
+      <div class="flag-card">
+        <div class="flag-bits">Bits 5–15</div>
+        <div class="flag-name">RESERVED</div>
+        <div class="flag-desc">Must be zero. Future versions may define additional flags.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. Codec IDs -->
+  <section id="compression">
+    <div class="section-label">08 — Codec IDs</div>
+    <h2>Codec Identifiers — <code>codec_id</code> (u16)</h2>
+
+    <table class="field-table">
+      <thead>
+        <tr><th>codec_id</th><th>Name</th><th>MIME Type</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="field-type">0x0000</td><td>RAW</td><td><code>image/raw</code></td><td><span class="pill pill-green">Core</span></td></tr>
+        <tr><td class="field-type">0x0001</td><td>PNG</td><td><code>image/png</code></td><td><span class="pill pill-green">Core</span></td></tr>
+        <tr><td class="field-type">0x0002</td><td>JPEG</td><td><code>image/jpeg</code></td><td><span class="pill pill-green">Core</span></td></tr>
+        <tr><td class="field-type">0x0003</td><td>JPEG XL</td><td><code>image/jxl</code></td><td><span class="pill pill-green">Core</span></td></tr>
+        <tr><td class="field-type">0x0004</td><td>WebP</td><td><code>image/webp</code></td><td><span class="pill pill-green">Core</span></td></tr>
+        <tr><td class="field-type">0x0005</td><td>AVIF</td><td><code>image/avif</code></td><td><span class="pill pill-green">Core</span></td></tr>
+        <tr><td class="field-type">0x0006</td><td>GIF</td><td><code>image/gif</code></td><td><span class="pill pill-yellow">Optional</span></td></tr>
+        <tr><td class="field-type">0x0007</td><td>BMP</td><td><code>image/bmp</code></td><td><span class="pill pill-yellow">Optional</span></td></tr>
+        <tr><td class="field-type">0x0008</td><td>TIFF</td><td><code>image/tiff</code></td><td><span class="pill pill-yellow">Optional</span></td></tr>
+        <tr><td class="field-type">0x0009</td><td>HDR (RGBE)</td><td><code>image/vnd.radiance</code></td><td><span class="pill pill-yellow">Optional</span></td></tr>
+        <tr><td class="field-type">0x000A</td><td>EXR (OpenEXR)</td><td><code>image/x-exr</code></td><td><span class="pill pill-yellow">Optional</span></td></tr>
+        <tr><td class="field-type">0x000B</td><td>QOI</td><td><code>image/qoi</code></td><td><span class="pill pill-yellow">Optional</span></td></tr>
+        <tr><td class="field-type">0x0010–0x00FF</td><td>Animation frames</td><td>—</td><td><span class="pill pill-dim">Reserved</span></td></tr>
+        <tr><td class="field-type">0x8000–0xFFFF</td><td>Vendor-defined</td><td>—</td><td><span class="pill pill-dim">Custom</span></td></tr>
+      </tbody>
+    </table>
+
+    <div class="info-box note">
+      <strong>Raw Format (<code>0x0000</code>)</strong>
+      When codec_id is RAW, image data is an uncompressed pixel buffer. Layout is determined by <code>color_space</code>, <code>bit_depth</code>, and <code>channel_count</code>. Row stride = <code>width × channel_count × (bit_depth / 8)</code>, rows packed without padding.
+    </div>
+  </section>
+
+  <!-- 9. Color Space -->
+  <section id="colorspace">
+    <div class="section-label">09 — Color Space</div>
+    <h2>Color Space &amp; Channel Layout — <code>color_space</code> (u8)</h2>
+    <table class="field-table">
+      <thead>
+        <tr><th>Value</th><th>Name</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="field-type">0x00</td><td>UNKNOWN</td><td class="field-desc">Color space not specified.</td></tr>
+        <tr><td class="field-type">0x01</td><td>sRGB</td><td class="field-desc">Standard sRGB (IEC 61966-2-1). Most web images.</td></tr>
+        <tr><td class="field-type">0x02</td><td>LINEAR_RGB</td><td class="field-desc">Linear light RGB. No gamma curve.</td></tr>
+        <tr><td class="field-type">0x03</td><td>DISPLAY_P3</td><td class="field-desc">Apple Display P3 wide gamut.</td></tr>
+        <tr><td class="field-type">0x04</td><td>REC2020</td><td class="field-desc">BT.2020 wide color gamut (HDR).</td></tr>
+        <tr><td class="field-type">0x05</td><td>ADOBE_RGB</td><td class="field-desc">Adobe RGB (1998).</td></tr>
+        <tr><td class="field-type">0x06</td><td>CMYK</td><td class="field-desc">4-channel CMYK print space.</td></tr>
+        <tr><td class="field-type">0x07</td><td>GRAYSCALE</td><td class="field-desc">Single-channel luminance.</td></tr>
+        <tr><td class="field-type">0x08</td><td>LAB</td><td class="field-desc">CIE L*a*b* perceptual color space.</td></tr>
+        <tr><td class="field-type">0x09</td><td>YCbCr</td><td class="field-desc">Luma + chroma (common in JPEG internals).</td></tr>
+        <tr><td class="field-type">0x80–0xFF</td><td>VENDOR</td><td class="field-desc">Vendor/application-defined color spaces.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 10. EOF -->
+  <section id="eof">
+    <div class="section-label">10 — End-of-File Marker</div>
+    <h2>EOF Marker — 8 bytes</h2>
+    <p>The final 8 bytes of a valid MIC file must be the EOF marker. This allows tail-readers and validators to quickly confirm a file was written completely.</p>
+    <div class="code-block">
+<span class="cm">// EOF marker bytes (always at end of file)</span>
+<span class="ty">u8[8]</span> eof_marker = { <span class="nm">0x45, 0x4E, 0x44, 0x4D, 0x49, 0x43, 0x21, 0x00</span> };
+<span class="cm">//                    'E'   'N'   'D'   'M'   'I'   'C'   '!'   NUL</span>
+    </div>
+  </section>
+
+  <!-- 11. Pseudocode -->
+  <section id="pseudocode">
+    <div class="section-label">11 — Pseudocode</div>
+    <h2>Reader / Writer Pseudocode</h2>
+
+    <p><strong style="color: var(--heading)">Reader</strong></p>
+    <div class="code-block">
+      <span class="lang-tag">Pseudocode</span>
+<span class="kw">function</span> <span class="nm">read_mic</span>(path):
+  file = <span class="nm">open</span>(path, <span class="st">"rb"</span>)
+
+  <span class="cm">// 1. Read and validate header (32 bytes)</span>
+  header = file.<span class="nm">read</span>(32)
+  <span class="kw">assert</span> header[0:4] == <span class="st">b"MIC!"</span>
+  image_count = <span class="nm">u16le</span>(header[8:10])
+
+  <span class="cm">// 2. Read entire index table</span>
+  index = []
+  <span class="kw">for</span> i <span class="kw">in</span> 0..image_count:
+    entry = file.<span class="nm">read</span>(64)   <span class="cm">// 64 bytes per entry</span>
+    index.<span class="nm">append</span>(<span class="nm">parse_entry</span>(entry))
+
+  <span class="cm">// 3. Random access to image N</span>
+  <span class="kw">function</span> <span class="nm">get_image</span>(n):
+    e = index[n]
+    file.<span class="nm">seek</span>(e.data_offset + 8)  <span class="cm">// skip IMG! header</span>
+    raw = file.<span class="nm">read</span>(e.data_size)
+    <span class="kw">assert</span> <span class="nm">crc32</span>(raw) == e.data_crc32
+    <span class="kw">return</span> <span class="nm">decode_by_codec</span>(raw, e.codec_id)
+    </div>
+
+    <p style="margin-top: 24px;"><strong style="color: var(--heading)">Writer</strong></p>
+    <div class="code-block">
+      <span class="lang-tag">Pseudocode</span>
+<span class="kw">function</span> <span class="nm">write_mic</span>(images, path):
+  <span class="cm">// 1. Encode all image payloads first (to know sizes/offsets)</span>
+  payloads = [<span class="nm">encode</span>(img) <span class="kw">for</span> img <span class="kw">in</span> images]
+
+  <span class="cm">// 2. Compute data block offsets</span>
+  base = 32 + <span class="nm">len</span>(images) × 64       <span class="cm">// header + index table</span>
+  <span class="cm">// (add thumb block size here if HAS_THUMBNAILS)</span>
+  offsets = []
+  cursor = base
+  <span class="kw">for</span> p <span class="kw">in</span> payloads:
+    offsets.<span class="nm">append</span>(cursor)
+    block_size = 8 + <span class="nm">len</span>(p)
+    cursor += block_size + <span class="nm">pad16</span>(block_size)
+
+  <span class="cm">// 3. Write header</span>
+  file.<span class="nm">write</span>(<span class="st">b"MIC!"</span>)
+  file.<span class="nm">write_u16le</span>(<span class="nm">VERSION</span>)          <span class="cm">// 0x0100</span>
+  file.<span class="nm">write_u16le</span>(flags)
+  file.<span class="nm">write_u16le</span>(<span class="nm">len</span>(images))
+  file.<span class="nm">write_u64le</span>(<span class="nm">unix_micros</span>())
+  file.<span class="nm">write_u32le</span>(<span class="nm">crc32_header</span>())
+  file.<span class="nm">write</span>(<span class="nm">zeros</span>(10))               <span class="cm">// reserved</span>
+
+  <span class="cm">// 4. Write index table</span>
+  <span class="kw">for</span> i, img <span class="kw">in</span> <span class="nm">enumerate</span>(images):
+    file.<span class="nm">write_u64le</span>(offsets[i])
+    file.<span class="nm">write_u64le</span>(<span class="nm">len</span>(payloads[i]))
+    file.<span class="nm">write_u32le</span>(img.width)
+    file.<span class="nm">write_u32le</span>(img.height)
+    file.<span class="nm">write_u16le</span>(img.codec_id)
+    ... <span class="cm">// remaining index fields</span>
+    file.<span class="nm">write</span>(img.label.encode(<span class="st">"utf-8"</span>).<span class="nm">ljust</span>(24, <span class="nm">b'\x00'</span>))
+
+  <span class="cm">// 5. Write data blocks</span>
+  <span class="kw">for</span> i, p <span class="kw">in</span> <span class="nm">enumerate</span>(payloads):
+    file.<span class="nm">write</span>(<span class="st">b"IMG!"</span>)
+    file.<span class="nm">write_u16le</span>(i)
+    file.<span class="nm">write</span>(<span class="nm">b'\x00\x00'</span>)
+    file.<span class="nm">write</span>(p)
+    file.<span class="nm">write</span>(<span class="nm">zeros</span>(<span class="nm">pad16</span>(8 + <span class="nm">len</span>(p))))
+
+  <span class="cm">// 6. Write EOF marker</span>
+  file.<span class="nm">write</span>(<span class="st">b"ENDMIC!\x00"</span>)
+    </div>
+  </section>
+
+  <!-- 12. Versioning -->
+  <section id="versioning">
+    <div class="section-label">12 — Versioning &amp; Extensibility</div>
+    <h2>Versioning &amp; Extensibility Rules</h2>
+    <p>The <code>version</code> field encodes <code>[major, minor]</code>. Readers should:</p>
+    <ul style="padding-left: 20px; line-height: 2; color: var(--text);">
+      <li>Reject files where <strong>major</strong> &gt; their supported major version.</li>
+      <li>Accept (with unknown-field skipping) files where minor is higher.</li>
+      <li>Unknown <code>codec_id</code> values must not cause a crash — report as <em>unsupported codec</em>.</li>
+      <li>Unknown flag bits must be ignored.</li>
+      <li>Reserved fields in index entries may contain non-zero data in future versions; do not validate them.</li>
+    </ul>
+
+    <div class="info-box tip">
+      <strong>Extension Chunks (future)</strong>
+      Future minor versions may introduce an optional extension chunk area between the thumbnail block and image data. These will use a <code>CHUNK_MAGIC (4B) + chunk_size (4B) + payload</code> pattern so older readers can skip them. The 10 reserved bytes in the file header may be used for an extension chunk table offset in v1.x.
+    </div>
+  </section>
+
+  <!-- Summary box -->
+  <div style="background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 24px 28px; margin-top: 40px;">
+    <div style="font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.15em; color: var(--accent); margin-bottom: 16px;">Quick Reference — MIC v1.0</div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; font-family: var(--mono); font-size: 12px;">
+      <div><span style="color: var(--text-dim);">Magic</span><br><code>4D 49 43 21</code></div>
+      <div><span style="color: var(--text-dim);">Header size</span><br><code>32 bytes</code></div>
+      <div><span style="color: var(--text-dim);">Index entry</span><br><code>64 bytes</code></div>
+      <div><span style="color: var(--text-dim);">Index offset</span><br><code>0x20</code></div>
+      <div><span style="color: var(--text-dim);">Block alignment</span><br><code>16 bytes</code></div>
+      <div><span style="color: var(--text-dim);">Max images</span><br><code>65,535</code></div>
+      <div><span style="color: var(--text-dim);">Endianness</span><br><code>Little-endian</code></div>
+      <div><span style="color: var(--text-dim);">Checksum</span><br><code>CRC-32</code></div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
